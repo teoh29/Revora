@@ -20,6 +20,7 @@ def create_app():
     db.init_app(app)
     login_manager.init_app(app)
 
+    from .blueprints.assets import bp as assets_bp
     from .blueprints.auth import bp as auth_bp
     from .blueprints.health import bp as health_bp
     from .blueprints.projects import bp as projects_bp
@@ -27,6 +28,7 @@ def create_app():
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(projects_bp)
+    app.register_blueprint(assets_bp)
 
     with app.app_context():
         from . import models  # noqa: F401  (registers tables)

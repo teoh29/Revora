@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.asset_name }} · Revora{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('projects.view_project', project_id=project.project_id) }}">&larr; {{ project.project_name }}</a></p>
+<h1>{{ asset.asset_name }}</h1>
+<p class="muted">Type: .{{ asset.file_type }} · Latest version: {{ asset.latest_version_no }}</p>
+
+{% if can_upload %}
+<form method="post" enctype="multipart/form-data" class="card inline"
+      action="{{ url_for('assets.upload_version', project_id=project.project_id, asset_id=asset.asset_id) }}"
+      onsubmit="this.querySelector('button').disabled=true;">
+  <input type="hidden" name="idempotency_key" value="{{ new_key }}">
+  <label>New version (.{{ asset.file_type }})
+    <input type="file" name="file" accept=".{{ asset.file_type }}" required>
+  </label>
+  <span></span>
+  <button type="submit">Upload new version</button>
+</form>
+{% endif %}
+
+<h2>Version history</h2>
+<table>
+  <thead>
+    <tr><th>Version</th><th>Status</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for v in versions %}
+    <tr>
+      <td>v{{ v.version_number }}</td>
+      <td><span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').title() }}</span></td>
+      <td>{% if v.file_size %}{{ '%.1f'|format(v.file_size / 1024) }} KB{% endif %}</td>
+      <td>{{ v.created_at.strftime('%d %b %Y %H:%M') }}</td>
+      <td class="mono">{{ (v.sha256 or '')[:12] }}</td>
+      <td>
+        {% if v.s3_version_id and v.status not in ('UPLOADING', 'FAILED') %}
+        <a href="{{ url_for('assets.download_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">Download</a>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No versions yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

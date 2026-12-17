@@ -15,3 +15,11 @@ th, td { border: 1px solid #ddd; padding: .5rem; text-align: left; }
 select { padding: .5rem; font: inherit; }
 form.row { display: inline-flex; gap: .25rem; margin: 0 .25rem 0 0; }
 h2 { margin-top: 2rem; }
+.mono { font-family: Consolas, monospace; font-size: .85rem; }
+.status { padding: .1rem .4rem; border: 1px solid #999; font-size: .85rem; }
+.s-draft { background: #eee; }
+.s-failed { background: #f8d7da; border-color: #c66; }
+.s-uploading { background: #fff3cd; }
+.s-approved { background: #d4edda; border-color: #6a6; }
+.s-pending_review { background: #dbe9f7; }
+.s-changes_requested { background: #fde2c4; }

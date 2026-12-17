@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from .. import db
-from ..models import ActivityLog, Project, ProjectMember, User
+from ..models import ActivityLog, Asset, AssetVersion, Project, ProjectMember, User, new_uuid
 
 bp = Blueprint("projects", __name__)
 
@@ -76,8 +76,17 @@ def view_project(project_id):
         .order_by(ProjectMember.added_at)
         .all()
     )
+    assets = (Asset.query.filter_by(project_id=project_id, archived_at=None)
+              .order_by(Asset.created_at.desc()).all())
+    latest = {}
+    for a in assets:
+        latest[a.asset_id] = (AssetVersion.query.filter_by(asset_id=a.asset_id)
+                              .order_by(AssetVersion.version_number.desc()).first())
     return render_template("project.html", project=project, role=membership.project_role,
-                           members=members, assignable_roles=ASSIGNABLE_ROLES)
+                           members=members, assignable_roles=ASSIGNABLE_ROLES,
+                           assets=assets, latest=latest,
+                           can_upload=membership.project_role in ("OWNER", "CONTRIBUTOR"),
+                           new_key=new_uuid())
 
 
 # ---------- Member management (Owner only) ----------

@@ -59,5 +59,41 @@
   </tbody>
 </table>
 
-<p class="muted">Assets, versions and reviews will appear here (next step).</p>
+<h2>Assets</h2>
+
+{% if can_upload %}
+<form method="post" enctype="multipart/form-data" class="card inline"
+      action="{{ url_for('assets.create_asset', project_id=project.project_id) }}"
+      onsubmit="this.querySelector('button').disabled=true;">
+  <input type="hidden" name="idempotency_key" value="{{ new_key }}">
+  <label>Asset name
+    <input name="asset_name" required maxlength="255" placeholder="e.g. Club poster A3">
+  </label>
+  <label>File (max {{ config.MAX_CONTENT_LENGTH // (1024 * 1024) }} MB)
+    <input type="file" name="file" required>
+  </label>
+  <button type="submit">Upload asset</button>
+</form>
+{% endif %}
+
+<table>
+  <thead>
+    <tr><th>Asset</th><th>Type</th><th>Latest version</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+  {% for a in assets %}
+    {% set v = latest.get(a.asset_id) %}
+    <tr>
+      <td><a href="{{ url_for('assets.view_asset', project_id=project.project_id, asset_id=a.asset_id) }}">{{ a.asset_name }}</a></td>
+      <td>.{{ a.file_type }}</td>
+      <td>{% if v %}v{{ v.version_number }}{% endif %}</td>
+      <td>{% if v %}<span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').title() }}</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No assets yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p class="muted">Reviews will appear here (next step).</p>
 {% endblock %}
