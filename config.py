@@ -23,6 +23,8 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
     S3_BUCKET = os.environ.get("S3_BUCKET", "")
+    # Used only when S3_BUCKET is empty (laptop testing). Git-ignored.
+    LOCAL_UPLOAD_DIR = os.path.join(BASE_DIR, "local_uploads")
     AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "20")) * 1024 * 1024
     PRESIGNED_URL_SECONDS = 300

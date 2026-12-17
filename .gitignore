@@ -228,3 +228,5 @@ __marimo__/
 *.key
 credentials*
 .vscode/
+
+local_uploads/
