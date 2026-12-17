@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Revora project
+*.db
+*.pem
+*.key
+credentials*
+.vscode/

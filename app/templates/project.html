@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ project.project_name }} · Revora{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('projects.dashboard') }}">&larr; All projects</a></p>
+<h1>{{ project.project_name }}</h1>
+<p>{{ project.description or '' }}</p>
+<p>Your role: <strong>{{ role.title() }}</strong></p>
+
+<h2>Members</h2>
+
+{% if role == 'OWNER' %}
+<form method="post" action="{{ url_for('projects.add_member', project_id=project.project_id) }}" class="card inline">
+  <label>Email of a registered user
+    <input type="email" name="email" required placeholder="name@example.com">
+  </label>
+  <label>Role
+    <select name="project_role">
+      {% for r in assignable_roles %}<option value="{{ r }}">{{ r.title() }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Add member</button>
+</form>
+{% endif %}
+
+<table>
+  <thead>
+    <tr><th>Name</th><th>Email</th><th>Role</th>{% if role == 'OWNER' %}<th>Actions</th>{% endif %}</tr>
+  </thead>
+  <tbody>
+  {% for m, u in members %}
+    <tr>
+      <td>{{ u.name }}{% if u.user_id == current_user.user_id %} (you){% endif %}</td>
+      <td>{{ u.email }}</td>
+      <td>{{ m.project_role.title() }}</td>
+      {% if role == 'OWNER' %}
+      <td>
+        {% if m.project_role != 'OWNER' %}
+        <form method="post" class="row"
+              action="{{ url_for('projects.change_role', project_id=project.project_id, membership_id=m.membership_id) }}">
+          <select name="project_role">
+            {% for r in assignable_roles %}
+            <option value="{{ r }}" {% if r == m.project_role %}selected{% endif %}>{{ r.title() }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">Change</button>
+        </form>
+        <form method="post" class="row"
+              action="{{ url_for('projects.remove_member', project_id=project.project_id, membership_id=m.membership_id) }}"
+              onsubmit="return confirm('Remove {{ u.name }} from this project?');">
+          <button type="submit">Remove</button>
+        </form>
+        {% else %}
+        <span class="muted">Owner</span>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p class="muted">Assets, versions and reviews will appear here (next step).</p>
+{% endblock %}

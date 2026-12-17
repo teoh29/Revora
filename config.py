@@ -1,0 +1,38 @@
+"""Application configuration.
+
+Local development reads values from a .env file. On AWS the same names are
+filled from SSM Parameter Store at boot (Section 4.1.4), so no secret is
+stored in code, the AMI or user data.
+"""
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+
+
+class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-secret")
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or (
+        "sqlite:///" + os.path.join(BASE_DIR, "revora-local.db")
+    )
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Bounded connection pool (Section 3.3.2): 4 + 1 overflow per worker.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    S3_BUCKET = os.environ.get("S3_BUCKET", "")
+    AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "20")) * 1024 * 1024
+    PRESIGNED_URL_SECONDS = 300
+
+    # Session cookie hardening (Table 18). SESSION_COOKIE_SECURE is relaxed
+    # locally because the laptop runs plain HTTP.
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("FLASK_ENV") != "development"
+
+
+class ProductionConfig(Config):
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_size": 4, "max_overflow": 1}
