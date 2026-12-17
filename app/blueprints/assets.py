@@ -1,4 +1,4 @@
-"""Assets and versioned uploads (FR04, FR05, FR07).
+"""Assets, versioned uploads and restore (FR04, FR05, FR07, FR08).
 
 Every upload follows reserve -> store -> confirm (Section 3.4):
 
@@ -10,6 +10,10 @@ Every upload follows reserve -> store -> confirm (Section 3.4):
    upload_id in the object metadata. S3 returns the new VersionId.
 3. CONFIRM  (DB transaction 2): save s3_version_id, size and sha256 and move
    the version to DRAFT. If STORE failed, the version moves to FAILED.
+
+Restore (FR08) uses the same three steps: it never deletes or overwrites
+history. The chosen old version is copied (server-side in S3) into a NEW
+version, and restored_from records which version it came from.
 
 The idempotency_key is generated when the form is shown. If the same form
 is submitted twice (double click, browser retry) the unique constraint
@@ -82,7 +86,7 @@ def explain_existing(version):
         flash("That file was already uploaded (duplicate submission ignored).")
 
 
-def reserve_version(asset, idempotency_key):
+def reserve_version(asset, idempotency_key, restored_from=None):
     """Step 1: next version number + UPLOADING row, committed before S3."""
     locked = db.session.query(Asset).filter_by(asset_id=asset.asset_id).with_for_update().one()
     locked.latest_version_no += 1  # row lock (MySQL) stops two uploads taking the same number
@@ -93,6 +97,7 @@ def reserve_version(asset, idempotency_key):
         upload_id=new_uuid(),
         idempotency_key=idempotency_key,
         uploaded_by=current_user.user_id,
+        restored_from=restored_from,
     )
     db.session.add(version)
     db.session.commit()
@@ -198,6 +203,57 @@ def upload_version(project_id, asset_id):
         flash(f"Uploaded version {version.version_number}.")
     else:
         flash("Upload failed. The file was not saved. Please try again.")
+    return back
+
+
+@bp.post("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/restore")
+@login_required
+def restore_version(project_id, asset_id, version_id):
+    """Restore an old version by copying it into a new latest version (FR08)."""
+    require_role(project_id, *UPLOAD_ROLES)
+    asset = get_asset(project_id, asset_id)
+    back = redirect(url_for("assets.view_asset", project_id=project_id, asset_id=asset_id))
+    key = request.form.get("idempotency_key", "")
+    if len(key) != 36:
+        abort(400)
+
+    existing = find_existing_attempt(key)
+    if existing:
+        explain_existing(existing)
+        return back
+
+    source = AssetVersion.query.filter_by(version_id=version_id, asset_id=asset_id).first()
+    if source is None or not source.s3_version_id or source.status in ("UPLOADING", "FAILED"):
+        abort(404)
+    if source.version_number == asset.latest_version_no:
+        flash("That is already the latest version.")
+        return back
+
+    version = reserve_version(asset, key, restored_from=source.version_id)
+    try:
+        s3_version_id = get_storage().copy_version(
+            key=asset.s3_object_key,
+            source_version_id=source.s3_version_id,
+            content_type=ALLOWED_TYPES.get(asset.file_type),
+            metadata={"upload-id": version.upload_id, "sha256": source.sha256 or ""},
+        )
+    except StorageError as exc:
+        current_app.logger.warning("restore %s failed: %s", version.upload_id, exc)
+        version.status = "FAILED"
+        log(project_id, "RESTORE_FAILED", asset_id, version_number=version.version_number,
+            restored_from_version=source.version_number)
+        db.session.commit()
+        flash("Restore failed. Nothing was changed. Please try again.")
+        return back
+
+    version.s3_version_id = s3_version_id
+    version.file_size = source.file_size
+    version.sha256 = source.sha256  # identical bytes, so the same fingerprint
+    version.status = "DRAFT"
+    log(project_id, "VERSION_RESTORED", asset_id, version_number=version.version_number,
+        restored_from_version=source.version_number)
+    db.session.commit()
+    flash(f"Restored v{source.version_number} as new version v{version.version_number}.")
     return back
 
 

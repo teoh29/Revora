@@ -19,14 +19,16 @@
 {% endif %}
 
 <h2>Version history</h2>
+{% set numbers = {} %}
+{% for v in versions %}{% set _ = numbers.update({v.version_id: v.version_number}) %}{% endfor %}
 <table>
   <thead>
-    <tr><th>Version</th><th>Status</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th></th></tr>
+    <tr><th>Version</th><th>Status</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th>Actions</th></tr>
   </thead>
   <tbody>
   {% for v in versions %}
     <tr>
-      <td>v{{ v.version_number }}</td>
+      <td>v{{ v.version_number }}{% if v.restored_from %}<br><span class="muted">restored from v{{ numbers.get(v.restored_from, '?') }}</span>{% endif %}</td>
       <td><span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').title() }}</span></td>
       <td>{% if v.file_size %}{{ '%.1f'|format(v.file_size / 1024) }} KB{% endif %}</td>
       <td>{{ v.created_at.strftime('%d %b %Y %H:%M') }}</td>
@@ -34,6 +36,14 @@
       <td>
         {% if v.s3_version_id and v.status not in ('UPLOADING', 'FAILED') %}
         <a href="{{ url_for('assets.download_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">Download</a>
+          {% if can_upload and v.version_number != asset.latest_version_no %}
+          <form method="post" class="row"
+                action="{{ url_for('assets.restore_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"
+                onsubmit="if(!confirm('Restore v{{ v.version_number }} as a new version?')) return false; this.querySelector('button').disabled=true;">
+            <input type="hidden" name="idempotency_key" value="{{ new_key }}">
+            <button type="submit">Restore</button>
+          </form>
+          {% endif %}
         {% endif %}
       </td>
     </tr>

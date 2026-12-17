@@ -9,6 +9,7 @@ and tested without an AWS account. local_uploads/ is git-ignored.
 """
 import base64
 import os
+import shutil
 import uuid
 
 from flask import current_app
@@ -53,6 +54,29 @@ class S3Storage:
             raise StorageError("S3 returned no VersionId. Is bucket versioning enabled?")
         return version_id
 
+    def copy_version(self, key, source_version_id, content_type, metadata):
+        """Server-side copy of an older version onto the same key (restore).
+        The bytes never pass through EC2; S3 creates a new VersionId and
+        recomputes the SHA-256 checksum."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            resp = self.client.copy_object(
+                Bucket=self.bucket,
+                Key=key,
+                CopySource={"Bucket": self.bucket, "Key": key, "VersionId": source_version_id},
+                MetadataDirective="REPLACE",
+                ContentType=content_type or "application/octet-stream",
+                Metadata=metadata,
+                ChecksumAlgorithm="SHA256",
+            )
+        except (BotoCoreError, ClientError) as exc:
+            raise StorageError(str(exc)) from exc
+        version_id = resp.get("VersionId")
+        if not version_id or version_id == "null":
+            raise StorageError("S3 returned no VersionId. Is bucket versioning enabled?")
+        return version_id
+
     def download_url(self, key, version_id, filename, seconds):
         """Presigned GET for one exact version, valid for `seconds` (300)."""
         return self.client.generate_presigned_url(
@@ -84,6 +108,14 @@ class LocalStorage:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(data)
+        except OSError as exc:
+            raise StorageError(str(exc)) from exc
+        return version_id
+
+    def copy_version(self, key, source_version_id, content_type, metadata):
+        version_id = uuid.uuid4().hex
+        try:
+            shutil.copyfile(self._path(key, source_version_id), self._path(key, version_id))
         except OSError as exc:
             raise StorageError(str(exc)) from exc
         return version_id
