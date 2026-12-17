@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Revora{% endblock %}
+{% block content %}
+<h1>My projects</h1>
+<form method="post" action="{{ url_for('projects.create_project') }}" class="card inline">
+  <input name="project_name" placeholder="New project name" required>
+  <input name="description" placeholder="Description (optional)">
+  <button type="submit">Create project</button>
+</form>
+<table>
+  <tr><th>Project</th><th>My role</th><th>Created</th></tr>
+  {% for project, role in rows %}
+  <tr>
+    <td><a href="{{ url_for('projects.view_project', project_id=project.project_id) }}">{{ project.project_name }}</a></td>
+    <td>{{ role.title() }}</td>
+    <td>{{ project.created_at.strftime('%d %b %Y') }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3">No projects yet. Create one above.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
