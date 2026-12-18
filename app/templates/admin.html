@@ -1,81 +1,166 @@
 {% extends "base.html" %}
 {% block title %}Admin · Revora{% endblock %}
 {% block content %}
-<h1>System administration</h1>
+<div class="page-head">
+  <div>
+    <h1>System administration</h1>
+    <p>Accounts, storage and activity across Revora. Project content stays with each project's members.</p>
+  </div>
+</div>
 
-<form method="post" action="{{ url_for('admin.reconcile_now') }}" class="card inline">
-  <span><strong>Upload reconciliation</strong><br>
-    <span class="muted">Repairs uploads stuck in "Uploading" for more than {{ config.RECONCILE_AFTER_MINUTES }} minutes.</span></span>
-  <span></span>
-  <button type="submit">Run now</button>
-</form>
+<section class="sheet">
+  <div class="sheet-head">
+    <h2>Upload reconciliation</h2>
+  </div>
+  <form method="post" action="{{ url_for('admin.reconcile_now') }}" class="form-row cols-2" style="margin:0;align-items:center">
+    <p class="muted" style="margin:0">Repairs uploads stuck in Uploading for more than {{ config.RECONCILE_AFTER_MINUTES }} minutes. Files are never deleted.</p>
+    <button type="submit">Run reconciliation now</button>
+  </form>
+</section>
 
-<h2>Users ({{ users|length }})</h2>
-<table>
-  <thead><tr><th>Name</th><th>Email</th><th>Account role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
-  <tbody>
-  {% for u in users %}
-    <tr>
-      <td>{{ u.name }}{% if u.user_id == current_user.user_id %} (you){% endif %}</td>
-      <td>{{ u.email }}</td>
-      <td>{{ 'System Admin' if u.account_role == 'SYSTEM_ADMIN' else 'User' }}</td>
-      <td>{{ 'Active' if u.is_active_flag else 'Deactivated' }}</td>
-      <td>{{ u.created_at.strftime('%d %b %Y') }}</td>
-      <td>
-        {% if u.user_id != current_user.user_id %}
-        <form method="post" class="row" action="{{ url_for('admin.toggle_user', user_id=u.user_id) }}"
-              onsubmit="return confirm('{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }} {{ u.name }}?');">
-          <button type="submit">{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }}</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
+<section class="sheet">
+  <h2>Storage statistics</h2>
+  {# Donut colours taken from the app palette #}
+  {% set colours = {'APPROVED': '#6c5ce7', 'PENDING_REVIEW': '#ffc533', 'CHANGES_REQUESTED': '#ff8a6b',
+                     'DRAFT': '#cfcaf7', 'UPLOADING': '#7cc8e2', 'FAILED': '#f06292'} %}
+  {% set ns = namespace(pos=0, stops=[]) %}
+  {% set gap = 0.8 if totals.by_status|length > 1 else 0 %}
+  {% for s, n in totals.by_status.items() %}
+    {% set pct = 100 * n / totals.versions if totals.versions else 0 %}
+    {% set ns.stops = ns.stops + ['#fff ' ~ ns.pos|round(2) ~ '% ' ~ (ns.pos + gap)|round(2) ~ '%',
+                                  colours.get(s, '#ccc') ~ ' ' ~ (ns.pos + gap)|round(2) ~ '% ' ~ (ns.pos + pct)|round(2) ~ '%'] %}
+    {% set ns.pos = ns.pos + pct %}
   {% endfor %}
-  </tbody>
-</table>
 
-<h2>Storage statistics</h2>
-<p>
-  {{ totals.users }} users · {{ totals.projects }} projects · {{ totals.assets }} assets ·
-  {{ totals.versions }} versions · {{ '%.2f'|format(totals.bytes / 1048576) }} MB stored
-</p>
-<p class="muted">Versions by status:
-  {% for s, n in totals.by_status.items() %}{{ s.replace('_', ' ').title() }} {{ n }}{% if not loop.last %} · {% endif %}{% else %}none yet{% endfor %}
-</p>
-<table>
-  <thead><tr><th>Project</th><th>Owner</th><th>Members</th><th>Assets</th><th>Versions</th><th>Stored</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for p, owner, n_assets, n_versions, n_bytes in storage_rows %}
-    <tr>
-      <td>{{ p.project_name }}</td>
-      <td>{{ owner.name }}</td>
-      <td>{{ member_counts.get(p.project_id, 0) }}</td>
-      <td>{{ n_assets }}</td>
-      <td>{{ n_versions }}</td>
-      <td>{{ '%.2f'|format(n_bytes / 1048576) }} MB</td>
-      <td>{{ 'Archived' if p.archived_at else 'Active' }}</td>
-    </tr>
-  {% else %}
-    <tr><td colspan="7">No projects yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+  <div class="glass-stage">
+  <span class="blob b1" aria-hidden="true"></span><span class="blob b2" aria-hidden="true"></span><span class="blob b3" aria-hidden="true"></span><span class="blob b4" aria-hidden="true"></span>
+  <div class="stats">
+    <div class="hero-stat">
+      <span class="hero-label">Total file storage</span>
+      <b class="hero-num">{{ '%.2f'|format(totals.bytes / 1048576) }}<small> MB</small></b>
+      <span class="hero-sub">
+        {% if totals.versions %}{{ '%.0f'|format(totals.bytes / totals.versions / 1024) }} KB per version on average{% else %}No files yet{% endif %}
+      </span>
+      <span class="hero-ring" aria-hidden="true"></span>
+    </div>
 
-<h2>Recent activity (last 50)</h2>
-<table>
-  <thead><tr><th>When</th><th>User</th><th>Action</th><th>Project</th><th>Details</th></tr></thead>
-  <tbody>
-  {% for log, u, p in activity %}
-    <tr>
-      <td>{{ log.created_at.strftime('%d %b %H:%M:%S') }}</td>
-      <td>{{ u.name }}</td>
-      <td class="mono">{{ log.action }}</td>
-      <td>{{ p.project_name if p else '' }}</td>
-      <td class="mono">{% if log.details %}{% for k, v in log.details.items() if not k.endswith('_id') %}{{ k }}={{ v }} {% endfor %}{% endif %}</td>
-    </tr>
-  {% else %}
-    <tr><td colspan="5">No activity yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+    <div class="mini-grid">
+      <div class="mini m-violet">
+        <span class="mini-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.5"/><path d="M3.5 17c1-3.2 3.5-5 6.5-5s5.5 1.8 6.5 5"/></svg></span>
+        <span><b>{{ totals.users }}</b><small>users</small></span>
+      </div>
+      <div class="mini m-sky">
+        <span class="mini-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6.5a2 2 0 0 1 2-2h3.5l2 2h5.5a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/></svg></span>
+        <span><b>{{ totals.projects }}</b><small>projects</small></span>
+      </div>
+      <div class="mini m-violet">
+        <span class="mini-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><circle cx="8" cy="8" r="1.6"/><path d="m4 15 4.5-4.5 3 3 2-2L17 14"/></svg></span>
+        <span><b>{{ totals.assets }}</b><small>assets</small></span>
+      </div>
+      <div class="mini m-sky">
+        <span class="mini-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3h8v14H6z"/><path d="M3 6v8M17 6v8"/></svg></span>
+        <span><b>{{ totals.versions }}</b><small>versions</small></span>
+      </div>
+    </div>
+
+    <div class="donut-card">
+      <div class="donut" style="background: {% if ns.stops %}conic-gradient({{ ns.stops|join(', ') }}){% else %}var(--grey-wash){% endif %};">
+        <div class="donut-hole"><b>{{ totals.versions }}</b><small>versions</small></div>
+      </div>
+      <ul class="legend">
+        {% for s, n in totals.by_status.items() %}
+        <li><span class="dot" style="background: {{ colours.get(s, '#ccc') }}"></span>{{ s.replace('_', ' ').capitalize() }}<b>{{ n }}</b></li>
+        {% else %}
+        <li class="muted">No versions yet</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  </div>
+
+  <div class="usage">
+    <div class="usage-head">
+      <h3>Storage by project</h3>
+      <span class="muted">Bar shows each project's share of all stored files</span>
+    </div>
+    <div class="table-scroll">
+    <table class="usage-table">
+      <thead><tr><th>Project</th><th>Owner</th><th class="num">Members</th><th class="num">Assets</th><th class="num">Versions</th><th>Storage</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for p, owner, n_assets, n_versions, n_bytes in storage_rows %}
+        {% set share = (100 * n_bytes / totals.bytes) if totals.bytes else 0 %}
+        <tr>
+          <td><span class="item">
+            <span class="badge badge-project" aria-hidden="true">{{ p.project_name[:1]|upper }}</span>
+            <strong>{{ p.project_name }}</strong></span></td>
+          <td><span class="owner"><span class="avatar" aria-hidden="true">{{ owner.name[:1]|upper }}</span>{{ owner.name }}</span></td>
+          <td class="num">{{ member_counts.get(p.project_id, 0) }}</td>
+          <td class="num">{{ n_assets }}</td>
+          <td class="num">{{ n_versions }}</td>
+          <td>
+            <div class="share">
+              <div class="share-bar" aria-hidden="true"><div class="share-fill" style="width: {{ share|round(1) }}%"></div></div>
+              <span class="share-text">{{ '%.2f'|format(n_bytes / 1048576) }} MB</span>
+            </div>
+          </td>
+          <td>{% if p.archived_at %}<span class="pill pill-archived">Archived</span>{% else %}<span class="pill pill-active">Active</span>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr class="empty"><td colspan="7">No projects yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="sheet">
+  <div class="sheet-head"><h2>Users</h2><span class="muted">{{ users|length }}</span></div>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Account</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td><strong>{{ u.name }}</strong>{% if u.user_id == current_user.user_id %} <span class="muted">(you)</span>{% endif %}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ 'System admin' if u.account_role == 'SYSTEM_ADMIN' else 'User' }}</td>
+        <td>{{ 'Active' if u.is_active_flag else 'Deactivated' }}</td>
+        <td class="muted">{{ u.created_at.strftime('%d %b %Y') }}</td>
+        <td style="text-align:right">
+          {% if u.user_id != current_user.user_id %}
+          <form method="post" class="inline" action="{{ url_for('admin.toggle_user', user_id=u.user_id) }}"
+                onsubmit="return confirm('{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }} {{ u.name }}?');">
+            <button type="submit" class="small{{ ' danger' if u.is_active_flag }}">{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="sheet">
+  <div class="sheet-head"><h2>Recent activity</h2><span class="muted">Last 50 actions</span></div>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>When</th><th>User</th><th>Action</th><th>Project</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for log, u, p in activity %}
+      <tr>
+        <td class="muted" style="white-space:nowrap">{{ log.created_at.strftime('%d %b, %H:%M:%S') }}</td>
+        <td>{{ u.name }}</td>
+        <td>{{ log.action.replace('_', ' ').capitalize() }}</td>
+        <td>{{ p.project_name if p else '' }}</td>
+        <td class="muted">{% if log.details %}{% for k, v in log.details.items() if not k.endswith('_id') %}{{ k.replace('_', ' ') }}: {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr class="empty"><td colspan="5">No activity yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endblock %}

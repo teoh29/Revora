@@ -1,123 +1,142 @@
 {% extends "base.html" %}
 {% block title %}{{ asset.asset_name }} · Revora{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('projects.view_project', project_id=project.project_id) }}">&larr; {{ project.project_name }}</a></p>
-<h1>{{ asset.asset_name }}</h1>
-<p class="muted">Type: .{{ asset.file_type }} · Latest version: {{ asset.latest_version_no }} · Your role: {{ role.title() }}</p>
-{% if role == 'OWNER' %}
-<form method="post" action="{{ url_for('assets.archive_asset', project_id=project.project_id, asset_id=asset.asset_id) }}"
-      onsubmit="return confirm('Archive this asset? It will be hidden from all members. Nothing is deleted.');">
-  <button type="submit">Archive asset</button>
-</form>
-{% endif %}
+<a class="back" href="{{ url_for('projects.view_project', project_id=project.project_id) }}">&larr; {{ project.project_name }}</a>
+<div class="page-head">
+  <div class="item">
+    <span class="badge badge-{{ asset.file_type if asset.file_type in ('pdf','png','jpg','jpeg') else 'other' }}" style="width:56px;height:56px;font-size:.8rem" aria-hidden="true">{{ asset.file_type|upper }}</span>
+    <div>
+      <h1>{{ asset.asset_name }}</h1>
+      <div class="facts" style="margin-top:6px">
+        <span>File type: <b>{{ asset.file_type|upper }}</b></span>
+        <span>Latest: <b>v{{ asset.latest_version_no }}</b></span>
+        <span>Your role: <b>{{ role.title() }}</b></span>
+      </div>
+    </div>
+  </div>
+  {% if role == 'OWNER' %}
+  <form method="post" action="{{ url_for('assets.archive_asset', project_id=project.project_id, asset_id=asset.asset_id) }}"
+        onsubmit="return confirm('Archive this asset? It will be hidden from all members. Nothing is deleted.');">
+    <button type="submit" class="danger">Archive asset</button>
+  </form>
+  {% endif %}
+</div>
 
 {% if can_upload %}
-<form method="post" enctype="multipart/form-data" class="card inline"
-      action="{{ url_for('assets.upload_version', project_id=project.project_id, asset_id=asset.asset_id) }}"
-      onsubmit="this.querySelector('button').disabled=true;">
-  <input type="hidden" name="idempotency_key" value="{{ new_key }}">
-  <label>New version (.{{ asset.file_type }})
-    <input type="file" name="file" accept=".{{ asset.file_type }}" required>
-  </label>
-  <span></span>
-  <button type="submit">Upload new version</button>
-</form>
+<section class="sheet">
+  <h2>Upload a new version</h2>
+  <form method="post" enctype="multipart/form-data" class="form-row cols-2" style="margin:0"
+        action="{{ url_for('assets.upload_version', project_id=project.project_id, asset_id=asset.asset_id) }}"
+        onsubmit="this.querySelector('button').disabled=true;">
+    <input type="hidden" name="idempotency_key" value="{{ new_key }}">
+    <label>{{ asset.file_type|upper }} file. It becomes v{{ asset.latest_version_no + 1 }} and earlier versions are kept.
+      <input type="file" name="file" accept=".{{ asset.file_type }}" required>
+    </label>
+    <button type="submit" class="primary">Upload version</button>
+  </form>
+</section>
 {% endif %}
 
-<h2>Version history</h2>
-{% set numbers = {} %}
-{% for v in versions %}{% set _ = numbers.update({v.version_id: v.version_number}) %}{% endfor %}
-<table>
-  <thead>
-    <tr><th>Version</th><th>Status</th><th>Uploaded by</th><th>Size</th><th>Uploaded</th><th>SHA-256</th><th>Actions</th></tr>
-  </thead>
-  <tbody>
-  {% for v in versions %}
-    {% set ready = v.s3_version_id and v.status not in ('UPLOADING', 'FAILED') %}
-    {% set mine = v.uploaded_by == current_user.user_id %}
-    <tr>
-      <td>v{{ v.version_number }}{% if v.restored_from %}<br><span class="muted">restored from v{{ numbers.get(v.restored_from, '?') }}</span>{% endif %}</td>
-      <td><span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').title() }}</span></td>
-      <td>{{ names.get(v.uploaded_by, '?') }}{% if mine %} (you){% endif %}</td>
-      <td>{% if v.file_size %}{{ '%.1f'|format(v.file_size / 1024) }} KB{% endif %}</td>
-      <td>{{ v.created_at.strftime('%d %b %Y %H:%M') }}</td>
-      <td class="mono">{{ (v.sha256 or '')[:12] }}</td>
-      <td class="actions">
-        {% if ready %}
-          <a href="{{ url_for('assets.preview_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}" target="_blank" rel="noopener">Preview</a> ·
-          <a href="{{ url_for('assets.download_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">Download</a>
+<section class="sheet">
+  <div class="sheet-head"><h2>Version history</h2><span class="muted">Newest first</span></div>
+  {% set numbers = {} %}
+  {% for v in versions %}{% set _ = numbers.update({v.version_id: v.version_number}) %}{% endfor %}
+  <div class="table-scroll">
+  <table class="versions">
+    <thead>
+      <tr><th>Version</th><th>Status</th><th>By</th><th class="num">Size</th><th>Uploaded</th><th>SHA-256</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for v in versions %}
+      {% set ready = v.s3_version_id and v.status not in ('UPLOADING', 'FAILED') %}
+      {% set mine = v.uploaded_by == current_user.user_id %}
+      <tr>
+        <td>v{{ v.version_number }}{% if v.restored_from %}<span class="sub">restored from v{{ numbers.get(v.restored_from, '?') }}</span>{% endif %}</td>
+        <td><span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').capitalize() }}</span></td>
+        <td class="nowrap">{{ names.get(v.uploaded_by, '?') }}{% if mine %} <span class="muted">(you)</span>{% endif %}</td>
+        <td class="num">{% if v.file_size %}{{ '%.1f'|format(v.file_size / 1024) }} KB{% endif %}</td>
+        <td class="muted nowrap">{{ v.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+        <td class="mono" title="{{ v.sha256 or '' }}">{{ (v.sha256 or '')[:12] }}</td>
+        <td>
+          {% if ready %}
+          <div class="actions">
+            <a href="{{ url_for('assets.preview_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}" target="_blank" rel="noopener">Preview</a>
+            <a href="{{ url_for('assets.download_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">Download</a>
 
-          {# Submit for review: latest Draft only #}
-          {% if can_upload and mine and v.status == 'DRAFT' and v.version_number == asset.latest_version_no %}
-          <form method="post" class="row"
-                action="{{ url_for('reviews.submit', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
-            <button type="submit">Submit for review</button>
-          </form>
-          {% endif %}
+            {% if can_upload and mine and v.status == 'DRAFT' and v.version_number == asset.latest_version_no %}
+            <form method="post" class="inline"
+                  action="{{ url_for('reviews.submit', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+              <button type="submit" class="small primary">Submit for review</button>
+            </form>
+            {% endif %}
 
-          {# Withdraw: uploader or Owner #}
-          {% if v.status == 'PENDING_REVIEW' and can_upload and mine %}
-          <form method="post" class="row"
-                action="{{ url_for('reviews.withdraw', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
-            <button type="submit">Withdraw</button>
-          </form>
-          {% endif %}
+            {% if v.status == 'PENDING_REVIEW' and can_upload and mine %}
+            <form method="post" class="inline"
+                  action="{{ url_for('reviews.withdraw', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+              <button type="submit" class="small">Withdraw</button>
+            </form>
+            {% endif %}
 
-          {# Restore: any older ready version #}
-          {% if can_upload and v.version_number != asset.latest_version_no %}
-          <form method="post" class="row"
-                action="{{ url_for('assets.restore_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"
-                onsubmit="if(!confirm('Restore v{{ v.version_number }} as a new version?')) return false; this.querySelector('button').disabled=true;">
-            <input type="hidden" name="idempotency_key" value="{{ new_key }}">
-            <button type="submit">Restore</button>
-          </form>
-          {% endif %}
-        {% endif %}
-      </td>
-    </tr>
-
-    {# Review panel for a pending version #}
-    {% if v.status == 'PENDING_REVIEW' and can_review %}
-    <tr class="review-row">
-      <td colspan="7">
-        {% if mine %}
-          <span class="muted">You uploaded v{{ v.version_number }}, so another Reviewer or the Owner must review it.</span>
-        {% else %}
-        <form method="post" class="review-form"
-              action="{{ url_for('reviews.decide', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
-          <label>Feedback for v{{ v.version_number }} (required when requesting changes)
-            <textarea name="feedback" rows="2" maxlength="2000"></textarea>
-          </label>
-          <div>
-            <button type="submit" name="decision" value="APPROVED">Approve</button>
-            <button type="submit" name="decision" value="CHANGES_REQUESTED">Request changes</button>
+            {% if can_upload and v.version_number != asset.latest_version_no %}
+            <form method="post" class="inline"
+                  action="{{ url_for('assets.restore_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"
+                  onsubmit="if(!confirm('Restore v{{ v.version_number }} as a new version?')) return false; this.querySelector('button').disabled=true;">
+              <input type="hidden" name="idempotency_key" value="{{ new_key }}">
+              <button type="submit" class="small">Restore</button>
+            </form>
+            {% endif %}
           </div>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endif %}
-  {% else %}
-    <tr><td colspan="7">No versions yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+          {% elif v.status == 'UPLOADING' %}
+          <span class="muted">Not available yet</span>
+          {% endif %}
+        </td>
+      </tr>
 
-<h2>Review history</h2>
-<table>
-  <thead><tr><th>Version</th><th>Decision</th><th>Reviewer</th><th>Feedback</th><th>When</th></tr></thead>
-  <tbody>
+      {% if v.status == 'PENDING_REVIEW' and can_review %}
+      <tr class="review-row">
+        <td colspan="7">
+          <div class="review-box">
+          {% if mine %}
+            <span class="muted">You uploaded v{{ v.version_number }}, so another Reviewer or the Owner must review it.</span>
+          {% else %}
+          <form method="post" class="review-form"
+                action="{{ url_for('reviews.decide', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+            <label>Feedback on v{{ v.version_number }}. Required if you request changes.
+              <textarea name="feedback" rows="2" maxlength="2000" placeholder="e.g. Make the event date larger"></textarea>
+            </label>
+            <div class="buttons">
+              <button type="submit" name="decision" value="CHANGES_REQUESTED">Request changes</button>
+              <button type="submit" name="decision" value="APPROVED" class="approve">Approve v{{ v.version_number }}</button>
+            </div>
+          </form>
+          {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endif %}
+    {% else %}
+      <tr class="empty"><td colspan="7">No versions yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2>Review history</h2>
+  <div class="timeline">
   {% for r, u, num in reviews %}
-    <tr>
-      <td>v{{ num }}</td>
-      <td><span class="status s-{{ r.decision|lower }}">{{ r.decision.replace('_', ' ').title() }}</span></td>
-      <td>{{ u.name }}</td>
-      <td>{{ r.feedback or '' }}</td>
-      <td>{{ r.reviewed_at.strftime('%d %b %Y %H:%M') }}</td>
-    </tr>
+    <div class="bubble b-{{ r.decision|lower }}">
+      <div class="who-line">
+        <b>{{ u.name }}</b>
+        <span class="status s-{{ r.decision|lower }}">{{ r.decision.replace('_', ' ').capitalize() }} v{{ num }}</span>
+        <span>{{ r.reviewed_at.strftime('%d %b %Y, %H:%M') }}</span>
+      </div>
+      {% if r.feedback %}<p>{{ r.feedback }}</p>{% endif %}
+    </div>
   {% else %}
-    <tr><td colspan="5">No reviews yet.</td></tr>
+    <p class="muted">No reviews yet. Decisions and feedback will appear here.</p>
   {% endfor %}
-  </tbody>
-</table>
+  </div>
+</section>
 {% endblock %}

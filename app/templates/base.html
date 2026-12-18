@@ -4,25 +4,82 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Revora{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="top">
-    <a class="brand" href="{{ url_for('projects.dashboard') }}">Revora</a>
-    {% if current_user.is_authenticated %}
-      <form method="get" action="{{ url_for('search.search') }}" class="top-search">
-        <input name="q" placeholder="Search assets" value="{{ request.args.get('q', '') if request.endpoint == 'search.search' else '' }}">
+{% set ep = request.endpoint or '' %}
+{% if current_user.is_authenticated %}
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="{{ url_for('projects.dashboard') }}">
+      <span class="brand-mark" aria-hidden="true"></span>Revora
+    </a>
+    <nav class="side-nav" aria-label="Main">
+      <a href="{{ url_for('projects.dashboard') }}" class="{{ 'active' if ep.startswith('projects.') or ep.startswith('assets.') }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2"/><rect x="2" y="11" width="7" height="7" rx="2"/><rect x="11" y="11" width="7" height="7" rx="2"/></svg>
+        Projects
+      </a>
+      <a href="{{ url_for('search.search') }}" class="{{ 'active' if ep == 'search.search' }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+        Search
+      </a>
+      {% if current_user.account_role == 'SYSTEM_ADMIN' %}
+      <a href="{{ url_for('admin.index') }}" class="{{ 'active' if ep.startswith('admin.') }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 3 5v5c0 4 3 7 7 8 4-1 7-4 7-8V5z"/></svg>
+        Admin
+      </a>
+      {% endif %}
+    </nav>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="side-foot">
+      <button type="submit" class="side-logout">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H4v14h4M13 6l4 4-4 4M17 10H8"/></svg>
+        Log out
+      </button>
+    </form>
+  </aside>
+
+  <div class="board">
+    <header class="board-top">
+      <form method="get" action="{{ url_for('search.search') }}" class="top-search" role="search">
+        <input name="q" aria-label="Search assets by name" placeholder="Search assets"
+               value="{{ request.args.get('q', '') if ep == 'search.search' else '' }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
       </form>
-      {% if current_user.account_role == 'SYSTEM_ADMIN' %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
-      <span class="who">{{ current_user.name }}</span>
-      <form method="post" action="{{ url_for('auth.logout') }}"><button>Log out</button></form>
-    {% endif %}
-  </header>
-  <main>
-    {% with messages = get_flashed_messages() %}
-      {% for m in messages %}<p class="flash">{{ m }}</p>{% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+      <div class="me">
+        <span class="avatar" aria-hidden="true">{{ current_user.name[:1]|upper }}</span>
+        <span class="me-name">{{ current_user.name }}</span>
+      </div>
+    </header>
+    <main>
+      {% with messages = get_flashed_messages() %}
+        {% for m in messages %}<p class="flash" role="status">{{ m }}</p>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+<div class="guest">
+  <div class="guest-card">
+    <aside class="guest-art" aria-hidden="true">
+      <span class="art-mark"></span>
+      <div class="art-text">
+        <p class="art-kicker">One place for your team's creative work</p>
+        <p class="art-line">Upload, review and approve every version with clarity</p>
+      </div>
+    </aside>
+    <main class="guest-main">
+      <a class="brand" href="{{ url_for('auth.login') }}"><span class="brand-mark" aria-hidden="true"></span>Revora</a>
+      {% with messages = get_flashed_messages() %}
+        {% for m in messages %}<p class="flash" role="status">{{ m }}</p>{% endfor %}
+      {% endwith %}
+      {{ self.content() }}
+    </main>
+  </div>
+</div>
+{% endif %}
 </body>
 </html>

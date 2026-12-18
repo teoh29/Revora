@@ -1,27 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · Revora{% endblock %}
+{% block title %}Projects · Revora{% endblock %}
 {% block content %}
-<h1>My projects</h1>
-<form method="post" action="{{ url_for('projects.create_project') }}" class="card inline">
-  <input name="project_name" placeholder="New project name" required>
-  <input name="description" placeholder="Description (optional)">
-  <button type="submit">Create project</button>
-</form>
-<table>
-  <tr><th>Project</th><th>My role</th><th>Assets</th><th>Approved</th><th>Waiting for review</th><th>Changes requested</th><th>Created</th></tr>
-  {% for project, role in rows %}
-  <tr>
-    <td><a href="{{ url_for('projects.view_project', project_id=project.project_id) }}">{{ project.project_name }}</a></td>
-    <td>{{ role.title() }}</td>
-    {% set pr = progress[project.project_id] %}
-    <td>{{ pr.total }}</td>
-    <td>{{ pr.approved }}{% if pr.total %} ({{ (100 * pr.approved / pr.total)|round|int }}%){% endif %}</td>
-    <td>{{ pr.pending }}</td>
-    <td>{{ pr.changes }}</td>
-    <td>{{ project.created_at.strftime('%d %b %Y') }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="7">No projects yet. Create one above.</td></tr>
-  {% endfor %}
-</table>
+<div class="page-head">
+  <div>
+    <h1>My projects</h1>
+    <p>How close each project is to final sign-off.</p>
+  </div>
+</div>
+
+<section class="sheet">
+  <div class="table-scroll">
+  <table>
+    <thead>
+      <tr><th>Project</th><th>Your role</th><th class="num">Assets</th><th>Approved</th>
+          <th class="num">Waiting for review</th><th class="num">Changes requested</th><th>Created</th></tr>
+    </thead>
+    <tbody>
+    {% for project, role in rows %}
+      {% set pr = progress[project.project_id] %}
+      <tr>
+        <td><a class="item" href="{{ url_for('projects.view_project', project_id=project.project_id) }}">
+          <span class="badge badge-project" aria-hidden="true">{{ project.project_name[:1]|upper }}</span>
+          <span>{{ project.project_name }}{% if project.description %}<small>{{ project.description|truncate(48) }}</small>{% endif %}</span></a></td>
+        <td class="role">{{ role.title() }}</td>
+        <td class="num">{{ pr.total }}</td>
+        <td>
+          {% set pct = ((100 * pr.approved / pr.total)|round|int) if pr.total else 0 %}
+          <div class="meter">
+            <div class="meter-bar" aria-hidden="true"><div class="meter-fill" style="width: {{ pct }}%"></div></div>
+            <span class="meter-text">{{ pr.approved }}{% if pr.total %} ({{ pct }}%){% endif %}</span>
+          </div>
+        </td>
+        <td class="num">{{ pr.pending }}</td>
+        <td class="num">{{ pr.changes }}</td>
+        <td class="muted nowrap">{{ project.created_at.strftime('%d %b %Y') }}</td>
+      </tr>
+    {% else %}
+      <tr class="empty"><td colspan="7">You have no projects yet. Start one below, or ask a project owner to add you.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2>Start a project</h2>
+  <form method="post" action="{{ url_for('projects.create_project') }}" class="form-row cols-3" style="margin:0">
+    <label>Project name <input name="project_name" placeholder="e.g. Orientation Week 2027" required></label>
+    <label>Description (optional) <input name="description" placeholder="What the team is producing"></label>
+    <button type="submit" class="primary">Create project</button>
+  </form>
+</section>
 {% endblock %}
