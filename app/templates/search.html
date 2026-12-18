@@ -2,11 +2,25 @@
 {% block title %}Search · Revora{% endblock %}
 {% block content %}
 <h1>Search assets</h1>
-<form method="get" action="{{ url_for('search.search') }}" class="card inline">
+<form method="get" action="{{ url_for('search.search') }}" class="card filters">
   <label>Asset name contains
     <input name="q" value="{{ q }}" maxlength="100" placeholder="e.g. poster">
   </label>
-  <label>Latest version status
+  <label>Project
+    <select name="project">
+      <option value="">All my projects</option>
+      {% for p in projects %}
+      <option value="{{ p.project_id }}" {% if p.project_id == project_id %}selected{% endif %}>{{ p.project_name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>File type
+    <select name="type">
+      <option value="">Any type</option>
+      {% for t in file_types %}<option value="{{ t }}" {% if t == file_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Approval status
     <select name="status">
       <option value="">Any status</option>
       {% for s in states %}
@@ -17,7 +31,7 @@
   <button type="submit">Search</button>
 </form>
 
-{% if q or status %}
+{% if searched %}
 <p class="muted">{{ results|length }} result{{ '' if results|length == 1 else 's' }}{% if results|length == 50 %} (showing the first 50){% endif %}. Only projects you belong to are searched.</p>
 <table>
   <thead><tr><th>Asset</th><th>Project</th><th>Type</th><th>Latest version</th><th>Status</th></tr></thead>

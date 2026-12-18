@@ -29,6 +29,13 @@ class Config:
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "20")) * 1024 * 1024
     PRESIGNED_URL_SECONDS = 300
 
+    # Reconciliation (Section 3.4): UPLOADING rows older than this are checked.
+    RECONCILE_AFTER_MINUTES = int(os.environ.get("RECONCILE_AFTER_MINUTES", "15"))
+    # Deep-dive testing ONLY: "before_store" or "after_store" makes uploads crash
+    # on purpose so reconciliation can be demonstrated. Ignored outside development.
+    SIMULATE_CRASH = (os.environ.get("SIMULATE_CRASH", "")
+                      if os.environ.get("FLASK_ENV") == "development" else "")
+
     # Session cookie hardening (Table 18). SESSION_COOKIE_SECURE is relaxed
     # locally because the laptop runs plain HTTP.
     SESSION_COOKIE_HTTPONLY = True

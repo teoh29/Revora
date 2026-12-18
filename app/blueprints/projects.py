@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from .. import db
-from ..models import ActivityLog, Asset, AssetVersion, Project, ProjectMember, User, new_uuid
+from ..models import ActivityLog, Asset, AssetVersion, Project, ProjectMember, User, new_uuid, now
 
 bp = Blueprint("projects", __name__)
 
@@ -50,7 +50,21 @@ def dashboard():
         .order_by(Project.created_at.desc())
         .all()
     )
-    return render_template("dashboard.html", rows=rows)
+    # Approval progress (FR11): status of each asset's latest version, per project.
+    progress = {}
+    for project, _role in rows:
+        counts = dict(
+            db.session.query(AssetVersion.status, db.func.count())
+            .join(Asset, (Asset.asset_id == AssetVersion.asset_id)
+                  & (AssetVersion.version_number == Asset.latest_version_no))
+            .filter(Asset.project_id == project.project_id, Asset.archived_at.is_(None))
+            .group_by(AssetVersion.status).all()
+        )
+        progress[project.project_id] = {"total": sum(counts.values()),
+                                        "approved": counts.get("APPROVED", 0),
+                                        "pending": counts.get("PENDING_REVIEW", 0),
+                                        "changes": counts.get("CHANGES_REQUESTED", 0)}
+    return render_template("dashboard.html", rows=rows, progress=progress)
 
 
 @bp.post("/projects")
@@ -98,6 +112,19 @@ def view_project(project_id):
                            assets=assets, latest=latest, pending=pending,
                            can_upload=membership.project_role in ("OWNER", "CONTRIBUTOR"),
                            new_key=new_uuid())
+
+
+@bp.post("/projects/<project_id>/archive")
+@login_required
+def archive_project(project_id):
+    """Owner only (Table 7). The project is hidden from everyone, not deleted (FR03)."""
+    require_role(project_id, "OWNER")
+    project = db.session.get(Project, project_id)
+    project.archived_at = now()
+    log(project_id, "PROJECT_ARCHIVED")
+    db.session.commit()
+    flash(f"{project.project_name} was archived. Its data is kept but hidden.")
+    return redirect(url_for("projects.dashboard"))
 
 
 # ---------- Member management (Owner only) ----------

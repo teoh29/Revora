@@ -28,18 +28,19 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from .. import db
-from ..models import ActivityLog, Asset, AssetVersion, Project, Review, User, new_uuid
+from ..models import ActivityLog, Asset, AssetVersion, Project, Review, User, new_uuid, now
 from ..services.storage import StorageError, get_storage
 from .projects import require_role
 
 bp = Blueprint("assets", __name__)
 
 UPLOAD_ROLES = ("OWNER", "CONTRIBUTOR")
+# FR04: PDF, PNG and JPEG only, up to 20 MB. All three are safe to preview inline.
 ALLOWED_TYPES = {
-    "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
-    "webp": "image/webp", "pdf": "application/pdf", "mp4": "video/mp4",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "pdf": "application/pdf",
 }
 
 
@@ -104,9 +105,19 @@ def reserve_version(asset, idempotency_key, restored_from=None):
     return version
 
 
+def finish(version_id, values):
+    """Conditional confirm: only moves a version that is still UPLOADING, so the
+    request and the reconciliation job can never both finish the same upload."""
+    return (AssetVersion.query.filter_by(version_id=version_id, status="UPLOADING")
+            .update(values, synchronize_session=False)) == 1
+
+
 def store_and_confirm(project_id, asset, version, data, ext):
     """Steps 2 and 3. Returns True if the version reached DRAFT."""
     sha256_hex = hashlib.sha256(data).hexdigest()
+    crash = current_app.config.get("SIMULATE_CRASH")  # laptop testing only, see config.py
+    if crash == "before_store":
+        raise RuntimeError("Simulated crash after RESERVE, before STORE")
     try:
         s3_version_id = get_storage().put(
             key=asset.s3_object_key,
@@ -117,19 +128,20 @@ def store_and_confirm(project_id, asset, version, data, ext):
         )
     except StorageError as exc:
         current_app.logger.warning("upload %s failed: %s", version.upload_id, exc)
-        version.status = "FAILED"
-        log(project_id, "UPLOAD_FAILED", asset.asset_id, version_number=version.version_number)
+        if finish(version.version_id, {"status": "FAILED", "updated_at": now()}):
+            log(project_id, "UPLOAD_FAILED", asset.asset_id, version_number=version.version_number)
         db.session.commit()
         return False
+    if crash == "after_store":
+        raise RuntimeError("Simulated crash after STORE, before CONFIRM")
 
-    version.s3_version_id = s3_version_id
-    version.file_size = len(data)
-    version.sha256 = sha256_hex
-    version.status = "DRAFT"
-    log(project_id, "VERSION_UPLOADED", asset.asset_id,
-        version_number=version.version_number, size=len(data))
+    if finish(version.version_id, {"s3_version_id": s3_version_id, "file_size": len(data),
+                                   "sha256": sha256_hex, "status": "DRAFT", "updated_at": now()}):
+        log(project_id, "VERSION_UPLOADED", asset.asset_id,
+            version_number=version.version_number, size=len(data))
     db.session.commit()
-    return True
+    db.session.refresh(version)
+    return version.status == "DRAFT"
 
 
 # ---------- routes ----------
@@ -279,19 +291,20 @@ def view_asset(project_id, asset_id):
                            reviews=reviews, names=names, new_key=new_uuid())
 
 
-@bp.get("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/download")
-@login_required
-def download_version(project_id, asset_id, version_id):
-    """Members only. On AWS: redirect to a 300-second presigned URL for this exact S3 version."""
-    require_role(project_id)
+def serve_version(project_id, asset_id, version_id, inline):
+    require_role(project_id)  # every member may view, download and preview (Table 7)
     asset = get_asset(project_id, asset_id)
     version = AssetVersion.query.filter_by(version_id=version_id, asset_id=asset_id).first()
     if version is None or not version.s3_version_id or version.status in ("UPLOADING", "FAILED"):
         abort(404)
+    mimetype = ALLOWED_TYPES.get(asset.file_type)
+    if inline and mimetype is None:
+        abort(404)  # only the safe FR04 types are ever shown inside the browser
 
     filename = secure_filename(f"{asset.asset_name}_v{version.version_number}.{asset.file_type}") \
         or f"asset_v{version.version_number}.{asset.file_type}"
-    log(project_id, "VERSION_DOWNLOADED", asset_id, version_number=version.version_number)
+    log(project_id, "VERSION_PREVIEWED" if inline else "VERSION_DOWNLOADED", asset_id,
+        version_number=version.version_number)
     db.session.commit()
 
     storage = get_storage()
@@ -299,11 +312,36 @@ def download_version(project_id, asset_id, version_id):
         path = storage.file_path(asset.s3_object_key, version.s3_version_id)
         if not os.path.exists(path):
             abort(404)
-        return send_file(path, as_attachment=True, download_name=filename,
-                         mimetype=ALLOWED_TYPES.get(asset.file_type))
+        return send_file(path, as_attachment=not inline, download_name=filename, mimetype=mimetype)
     url = storage.download_url(asset.s3_object_key, version.s3_version_id, filename,
-                               current_app.config["PRESIGNED_URL_SECONDS"])
-    return redirect(url)
+                               current_app.config["PRESIGNED_URL_SECONDS"],
+                               inline=inline, content_type=mimetype)
+    return redirect(url)  # time-limited presigned link (FR06), 300 seconds
+
+
+@bp.get("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/download")
+@login_required
+def download_version(project_id, asset_id, version_id):
+    return serve_version(project_id, asset_id, version_id, inline=False)
+
+
+@bp.get("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/preview")
+@login_required
+def preview_version(project_id, asset_id, version_id):
+    return serve_version(project_id, asset_id, version_id, inline=True)
+
+
+@bp.post("/projects/<project_id>/assets/<asset_id>/archive")
+@login_required
+def archive_asset(project_id, asset_id):
+    """Owner only (Table 7). Archived assets are hidden, not deleted (FR04)."""
+    require_role(project_id, "OWNER")
+    asset = get_asset(project_id, asset_id)
+    asset.archived_at = now()
+    log(project_id, "ASSET_ARCHIVED", asset_id, asset_name=asset.asset_name)
+    db.session.commit()
+    flash(f"{asset.asset_name} was archived. Its versions are kept but hidden.")
+    return redirect(url_for("projects.view_project", project_id=project_id))
 
 
 @bp.app_errorhandler(413)

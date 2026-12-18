@@ -5,6 +5,12 @@
 <h1>{{ project.project_name }}</h1>
 <p>{{ project.description or '' }}</p>
 <p>Your role: <strong>{{ role.title() }}</strong></p>
+{% if role == 'OWNER' %}
+<form method="post" action="{{ url_for('projects.archive_project', project_id=project.project_id) }}"
+      onsubmit="return confirm('Archive this project? It will be hidden from all members. Nothing is deleted.');">
+  <button type="submit">Archive project</button>
+</form>
+{% endif %}
 
 <h2>Members</h2>
 
@@ -69,8 +75,8 @@
   <label>Asset name
     <input name="asset_name" required maxlength="255" placeholder="e.g. Club poster A3">
   </label>
-  <label>File (max {{ config.MAX_CONTENT_LENGTH // (1024 * 1024) }} MB)
-    <input type="file" name="file" required>
+  <label>File: PDF, PNG or JPEG (max {{ config.MAX_CONTENT_LENGTH // (1024 * 1024) }} MB)
+    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" required>
   </label>
   <button type="submit">Upload asset</button>
 </form>

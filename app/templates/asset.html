@@ -4,6 +4,12 @@
 <p><a href="{{ url_for('projects.view_project', project_id=project.project_id) }}">&larr; {{ project.project_name }}</a></p>
 <h1>{{ asset.asset_name }}</h1>
 <p class="muted">Type: .{{ asset.file_type }} · Latest version: {{ asset.latest_version_no }} · Your role: {{ role.title() }}</p>
+{% if role == 'OWNER' %}
+<form method="post" action="{{ url_for('assets.archive_asset', project_id=project.project_id, asset_id=asset.asset_id) }}"
+      onsubmit="return confirm('Archive this asset? It will be hidden from all members. Nothing is deleted.');">
+  <button type="submit">Archive asset</button>
+</form>
+{% endif %}
 
 {% if can_upload %}
 <form method="post" enctype="multipart/form-data" class="card inline"
@@ -38,10 +44,11 @@
       <td class="mono">{{ (v.sha256 or '')[:12] }}</td>
       <td class="actions">
         {% if ready %}
+          <a href="{{ url_for('assets.preview_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}" target="_blank" rel="noopener">Preview</a> ·
           <a href="{{ url_for('assets.download_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">Download</a>
 
           {# Submit for review: latest Draft only #}
-          {% if can_upload and v.status == 'DRAFT' and v.version_number == asset.latest_version_no %}
+          {% if can_upload and mine and v.status == 'DRAFT' and v.version_number == asset.latest_version_no %}
           <form method="post" class="row"
                 action="{{ url_for('reviews.submit', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
             <button type="submit">Submit for review</button>
@@ -49,7 +56,7 @@
           {% endif %}
 
           {# Withdraw: uploader or Owner #}
-          {% if v.status == 'PENDING_REVIEW' and can_upload and (mine or role == 'OWNER') %}
+          {% if v.status == 'PENDING_REVIEW' and can_upload and mine %}
           <form method="post" class="row"
                 action="{{ url_for('reviews.withdraw', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
             <button type="submit">Withdraw</button>

@@ -3,6 +3,13 @@
 {% block content %}
 <h1>System administration</h1>
 
+<form method="post" action="{{ url_for('admin.reconcile_now') }}" class="card inline">
+  <span><strong>Upload reconciliation</strong><br>
+    <span class="muted">Repairs uploads stuck in "Uploading" for more than {{ config.RECONCILE_AFTER_MINUTES }} minutes.</span></span>
+  <span></span>
+  <button type="submit">Run now</button>
+</form>
+
 <h2>Users ({{ users|length }})</h2>
 <table>
   <thead><tr><th>Name</th><th>Email</th><th>Account role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
@@ -27,26 +34,29 @@
   </tbody>
 </table>
 
-<h2>Projects ({{ projects|length }})</h2>
+<h2>Storage statistics</h2>
+<p>
+  {{ totals.users }} users · {{ totals.projects }} projects · {{ totals.assets }} assets ·
+  {{ totals.versions }} versions · {{ '%.2f'|format(totals.bytes / 1048576) }} MB stored
+</p>
+<p class="muted">Versions by status:
+  {% for s, n in totals.by_status.items() %}{{ s.replace('_', ' ').title() }} {{ n }}{% if not loop.last %} · {% endif %}{% else %}none yet{% endfor %}
+</p>
 <table>
-  <thead><tr><th>Project</th><th>Owner</th><th>Members</th><th>Status</th><th>Created</th><th></th></tr></thead>
+  <thead><tr><th>Project</th><th>Owner</th><th>Members</th><th>Assets</th><th>Versions</th><th>Stored</th><th>Status</th></tr></thead>
   <tbody>
-  {% for p, owner in projects %}
+  {% for p, owner, n_assets, n_versions, n_bytes in storage_rows %}
     <tr>
       <td>{{ p.project_name }}</td>
       <td>{{ owner.name }}</td>
       <td>{{ member_counts.get(p.project_id, 0) }}</td>
+      <td>{{ n_assets }}</td>
+      <td>{{ n_versions }}</td>
+      <td>{{ '%.2f'|format(n_bytes / 1048576) }} MB</td>
       <td>{{ 'Archived' if p.archived_at else 'Active' }}</td>
-      <td>{{ p.created_at.strftime('%d %b %Y') }}</td>
-      <td>
-        <form method="post" class="row" action="{{ url_for('admin.toggle_archive', project_id=p.project_id) }}"
-              onsubmit="return confirm('{{ 'Restore' if p.archived_at else 'Archive' }} {{ p.project_name }}?');">
-          <button type="submit">{{ 'Restore' if p.archived_at else 'Archive' }}</button>
-        </form>
-      </td>
     </tr>
   {% else %}
-    <tr><td colspan="6">No projects yet.</td></tr>
+    <tr><td colspan="7">No projects yet.</td></tr>
   {% endfor %}
   </tbody>
 </table>

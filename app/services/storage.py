@@ -8,6 +8,8 @@ behaviour with folders under local_uploads/, so the upload flow can be built
 and tested without an AWS account. local_uploads/ is git-ignored.
 """
 import base64
+import hashlib
+import json
 import os
 import shutil
 import uuid
@@ -77,18 +79,42 @@ class S3Storage:
             raise StorageError("S3 returned no VersionId. Is bucket versioning enabled?")
         return version_id
 
-    def download_url(self, key, version_id, filename, seconds):
-        """Presigned GET for one exact version, valid for `seconds` (300)."""
-        return self.client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": self.bucket,
-                "Key": key,
-                "VersionId": version_id,
-                "ResponseContentDisposition": f'attachment; filename="{filename}"',
-            },
-            ExpiresIn=seconds,
-        )
+    def list_versions(self, key):
+        """Every stored version of one key, with the metadata written at upload.
+        Used by reconciliation (ListObjectVersions + HeadObject)."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            pages = self.client.get_paginator("list_object_versions").paginate(Bucket=self.bucket, Prefix=key)
+            for page in pages:
+                for v in page.get("Versions", []):
+                    if v["Key"] != key:
+                        continue
+                    head = self.client.head_object(Bucket=self.bucket, Key=key, VersionId=v["VersionId"],
+                                                   ChecksumMode="ENABLED")
+                    checksum = head.get("ChecksumSHA256")
+                    yield {
+                        "version_id": v["VersionId"],
+                        "size": head["ContentLength"],
+                        "metadata": head.get("Metadata", {}),
+                        # S3's own SHA-256 of the stored bytes, as hex (None if not recorded)
+                        "stored_sha256": base64.b64decode(checksum).hex() if checksum and "-" not in checksum else None,
+                    }
+        except (BotoCoreError, ClientError) as exc:
+            raise StorageError(str(exc)) from exc
+
+    def download_url(self, key, version_id, filename, seconds, inline=False, content_type=None):
+        """Presigned GET for one exact version, valid for `seconds` (300).
+        inline=True lets the browser display it (preview) instead of saving it."""
+        params = {
+            "Bucket": self.bucket,
+            "Key": key,
+            "VersionId": version_id,
+            "ResponseContentDisposition": f'{"inline" if inline else "attachment"}; filename="{filename}"',
+        }
+        if content_type:
+            params["ResponseContentType"] = content_type
+        return self.client.generate_presigned_url("get_object", Params=params, ExpiresIn=seconds)
 
 
 class LocalStorage:
@@ -108,17 +134,44 @@ class LocalStorage:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.write(data)
+            self._write_meta(path, metadata)
         except OSError as exc:
             raise StorageError(str(exc)) from exc
         return version_id
 
     def copy_version(self, key, source_version_id, content_type, metadata):
         version_id = uuid.uuid4().hex
+        path = self._path(key, version_id)
         try:
-            shutil.copyfile(self._path(key, source_version_id), self._path(key, version_id))
+            shutil.copyfile(self._path(key, source_version_id), path)
+            self._write_meta(path, metadata)
         except OSError as exc:
             raise StorageError(str(exc)) from exc
         return version_id
+
+    @staticmethod
+    def _write_meta(path, metadata):
+        # Imitates S3 object metadata (x-amz-meta-*) in a small side file.
+        with open(path + ".meta.json", "w", encoding="utf-8") as f:
+            json.dump(metadata or {}, f)
+
+    def list_versions(self, key):
+        folder = os.path.join(self.root, *key.split("/"))
+        if not os.path.isdir(folder):
+            return
+        for name in os.listdir(folder):
+            if name.endswith(".meta.json"):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                with open(path + ".meta.json", encoding="utf-8") as f:
+                    metadata = json.load(f)
+            except (OSError, ValueError):
+                metadata = {}  # files uploaded before metadata was recorded
+            with open(path, "rb") as f:
+                stored_sha256 = hashlib.sha256(f.read()).hexdigest()
+            yield {"version_id": name, "size": os.path.getsize(path),
+                   "metadata": metadata, "stored_sha256": stored_sha256}
 
     def file_path(self, key, version_id):
         return self._path(key, version_id)

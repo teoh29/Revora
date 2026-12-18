@@ -5,7 +5,8 @@
                           \\--withdraw--> DRAFT
 
 Rules enforced on the server:
-* Only Owners and Contributors submit, and only the latest DRAFT version.
+* Owners and Contributors submit or withdraw only their OWN upload, and only
+  the latest DRAFT version can be submitted (Table 7).
 * Only Reviewers and Owners decide, and never on a version they uploaded
   themselves (no self-approval).
 * "Request changes" needs written feedback.
@@ -58,6 +59,9 @@ def back_to(project_id, asset_id):
 def submit(project_id, asset_id, version_id):
     require_role(project_id, *SUBMIT_ROLES)
     asset, version = load(project_id, asset_id, version_id)
+    if version.uploaded_by != current_user.user_id:
+        flash("You can only submit versions you uploaded.")
+        return back_to(project_id, asset_id)
     if version.version_number != asset.latest_version_no:
         flash("Only the latest version can be submitted for review.")
         return back_to(project_id, asset_id)
@@ -75,10 +79,11 @@ def submit(project_id, asset_id, version_id):
 @bp.post("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/withdraw")
 @login_required
 def withdraw(project_id, asset_id, version_id):
-    membership = require_role(project_id, *SUBMIT_ROLES)
+    require_role(project_id, *SUBMIT_ROLES)
     asset, version = load(project_id, asset_id, version_id)
-    if version.uploaded_by != current_user.user_id and membership.project_role != "OWNER":
-        abort(404)
+    if version.uploaded_by != current_user.user_id:
+        flash("You can only withdraw versions you uploaded.")
+        return back_to(project_id, asset_id)
 
     if not transition(version_id, "PENDING_REVIEW", "DRAFT"):
         db.session.rollback()

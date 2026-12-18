@@ -30,3 +30,4 @@ textarea { padding: .5rem; font: inherit; width: 100%; box-sizing: border-box; }
 td.actions form.row { margin-top: .25rem; }
 .top a { color: #fff; }
 .top-search input { padding: .35rem .5rem; width: 200px; border: 1px solid #555; }
+.card.filters { max-width: none; grid-template-columns: 2fr 1fr 1fr 1fr auto; align-items: end; margin-bottom: 1.5rem; }
