@@ -77,7 +77,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* half-circle mark: a sheet being signed off */
 .brand-mark {
   width: 26px; height: 14px;
-  background: var(--yellow);
+  background: #4b3bf6;
   border-radius: 0 0 14px 14px;
   margin-top: 6px;
 }
@@ -313,6 +313,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .bubble p { margin: 0; font-size: .92rem; }
 .bubble.b-approved { background: var(--green-wash); }
 .bubble.b-changes_requested { background: var(--yellow-wash); }
+
+/* recent searches */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--grey-wash); color: var(--ink-mid);
+  font-size: .88rem; font-weight: 500;
+}
+.chip svg { width: 15px; height: 15px; color: var(--ink-soft); }
+.chip:hover { background: var(--violet-wash); color: var(--violet); text-decoration: none; }
 
 /* ---------- messages ---------- */
 

@@ -4,7 +4,7 @@
 <div class="auth">
   <h1>Create an account</h1>
   <p class="lead">You can start your own project or be added to a team's.</p>
-  <form method="post" class="form-stack">
+  <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Name <input name="name" autocomplete="name" required autofocus></label>
     <label>Email <input type="email" name="email" autocomplete="email" required></label>
     <label>Password, at least 8 characters <input type="password" name="password" minlength="8" autocomplete="new-password" required></label>

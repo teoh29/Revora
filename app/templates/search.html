@@ -65,5 +65,42 @@
   </table>
   </div>
 </section>
+{% else %}
+  {% if recent_searches %}
+  <section class="sheet">
+    <h2>Recent searches</h2>
+    <div class="chips">
+      {% for rq in recent_searches %}
+      <a class="chip" href="{{ url_for('search.search', q=rq) }}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg>{{ rq }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="sheet">
+    <div class="sheet-head"><h2>Recently updated</h2><span class="muted">Across your projects</span></div>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th>Asset</th><th>Project</th><th>Latest</th><th>Status</th><th>Updated</th></tr></thead>
+      <tbody>
+      {% for a, p, v in recent %}
+        <tr>
+          <td><a class="item" href="{{ url_for('assets.view_asset', project_id=p.project_id, asset_id=a.asset_id) }}">
+            <span class="badge badge-{{ a.file_type if a.file_type in ('pdf','png','jpg','jpeg') else 'other' }}" aria-hidden="true">{{ a.file_type|upper }}</span>
+            <span>{{ a.asset_name }}</span></a></td>
+          <td><a href="{{ url_for('projects.view_project', project_id=p.project_id) }}" style="font-weight:500;color:var(--ink-mid)">{{ p.project_name }}</a></td>
+          <td>{% if v %}v{{ v.version_number }}{% endif %}</td>
+          <td>{% if v %}<span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').capitalize() }}</span>{% endif %}</td>
+          <td class="muted nowrap">{{ (v.updated_at if v else a.created_at).strftime('%d %b, %H:%M') }}</td>
+        </tr>
+      {% else %}
+        <tr class="empty"><td colspan="5">No assets yet. Upload files in a project and they will show up here.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
 {% endif %}
 {% endblock %}

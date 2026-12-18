@@ -14,7 +14,7 @@
   </div>
   {% if role == 'OWNER' %}
   <form method="post" action="{{ url_for('projects.archive_project', project_id=project.project_id) }}"
-        onsubmit="return confirm('Archive this project? It will be hidden from all members. Nothing is deleted.');">
+        onsubmit="return confirm('Archive this project? It will be hidden from all members. Nothing is deleted.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="danger">Archive project</button>
   </form>
   {% endif %}
@@ -27,7 +27,7 @@
       {% if can_upload %}
       <form method="post" enctype="multipart/form-data" class="form-row cols-upload"
             action="{{ url_for('assets.create_asset', project_id=project.project_id) }}"
-            onsubmit="this.querySelector('button').disabled=true;">
+            onsubmit="this.querySelector('button').disabled=true;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="idempotency_key" value="{{ new_key }}">
         <label>Asset name
           <input name="asset_name" required maxlength="255" placeholder="e.g. Main poster A3">
@@ -83,7 +83,7 @@
   <section class="side-panel">
     <div class="sheet-head"><h2>Team</h2><span class="muted">{{ members|length }}</span></div>
     {% if role == 'OWNER' %}
-    <form method="post" action="{{ url_for('projects.add_member', project_id=project.project_id) }}" class="form-stack" style="margin-bottom:1.25rem">
+    <form method="post" action="{{ url_for('projects.add_member', project_id=project.project_id) }}" class="form-stack" style="margin-bottom:1.25rem"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Add a registered user by email
         <input type="email" name="email" required placeholder="name@example.com">
       </label>
@@ -109,7 +109,7 @@
             {% if role == 'OWNER' and m.project_role != 'OWNER' %}
             <div class="controls">
               <form method="post" class="inline"
-                    action="{{ url_for('projects.change_role', project_id=project.project_id, membership_id=m.membership_id) }}">
+                    action="{{ url_for('projects.change_role', project_id=project.project_id, membership_id=m.membership_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <select name="project_role" aria-label="Role for {{ u.name }}">
                   {% for r in assignable_roles %}
                   <option value="{{ r }}" {% if r == m.project_role %}selected{% endif %}>{{ r.title() }}</option>
@@ -119,7 +119,7 @@
               </form>
               <form method="post" class="inline"
                     action="{{ url_for('projects.remove_member', project_id=project.project_id, membership_id=m.membership_id) }}"
-                    onsubmit="return confirm('Remove {{ u.name }} from this project?');">
+                    onsubmit="return confirm('Remove {{ u.name }} from this project?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="small danger">Remove</button>
               </form>
             </div>

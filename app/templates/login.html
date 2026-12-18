@@ -2,9 +2,8 @@
 {% block title %}Log in · Revora{% endblock %}
 {% block content %}
 <div class="auth">
-  <h1>Log in</h1>
-  <p class="lead">Upload, review and approve your team's creative files.</p>
-  <form method="post" class="form-stack">
+  <h1 style="margin-bottom: 24px">Log in</h1>
+  <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Email <input type="email" name="email" autocomplete="email" required autofocus></label>
     <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary">Log in</button>

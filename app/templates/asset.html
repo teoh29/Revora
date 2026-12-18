@@ -16,7 +16,7 @@
   </div>
   {% if role == 'OWNER' %}
   <form method="post" action="{{ url_for('assets.archive_asset', project_id=project.project_id, asset_id=asset.asset_id) }}"
-        onsubmit="return confirm('Archive this asset? It will be hidden from all members. Nothing is deleted.');">
+        onsubmit="return confirm('Archive this asset? It will be hidden from all members. Nothing is deleted.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="danger">Archive asset</button>
   </form>
   {% endif %}
@@ -27,7 +27,7 @@
   <h2>Upload a new version</h2>
   <form method="post" enctype="multipart/form-data" class="form-row cols-2" style="margin:0"
         action="{{ url_for('assets.upload_version', project_id=project.project_id, asset_id=asset.asset_id) }}"
-        onsubmit="this.querySelector('button').disabled=true;">
+        onsubmit="this.querySelector('button').disabled=true;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="idempotency_key" value="{{ new_key }}">
     <label>{{ asset.file_type|upper }} file. It becomes v{{ asset.latest_version_no + 1 }} and earlier versions are kept.
       <input type="file" name="file" accept=".{{ asset.file_type }}" required>
@@ -65,14 +65,14 @@
 
             {% if can_upload and mine and v.status == 'DRAFT' and v.version_number == asset.latest_version_no %}
             <form method="post" class="inline"
-                  action="{{ url_for('reviews.submit', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+                  action="{{ url_for('reviews.submit', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="small primary">Submit for review</button>
             </form>
             {% endif %}
 
             {% if v.status == 'PENDING_REVIEW' and can_upload and mine %}
             <form method="post" class="inline"
-                  action="{{ url_for('reviews.withdraw', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+                  action="{{ url_for('reviews.withdraw', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="small">Withdraw</button>
             </form>
             {% endif %}
@@ -80,7 +80,7 @@
             {% if can_upload and v.version_number != asset.latest_version_no %}
             <form method="post" class="inline"
                   action="{{ url_for('assets.restore_version', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"
-                  onsubmit="if(!confirm('Restore v{{ v.version_number }} as a new version?')) return false; this.querySelector('button').disabled=true;">
+                  onsubmit="if(!confirm('Restore v{{ v.version_number }} as a new version?')) return false; this.querySelector('button').disabled=true;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="idempotency_key" value="{{ new_key }}">
               <button type="submit" class="small">Restore</button>
             </form>
@@ -100,7 +100,7 @@
             <span class="muted">You uploaded v{{ v.version_number }}, so another Reviewer or the Owner must review it.</span>
           {% else %}
           <form method="post" class="review-form"
-                action="{{ url_for('reviews.decide', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}">
+                action="{{ url_for('reviews.decide', project_id=project.project_id, asset_id=asset.asset_id, version_id=v.version_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label>Feedback on v{{ v.version_number }}. Required if you request changes.
               <textarea name="feedback" rows="2" maxlength="2000" placeholder="e.g. Make the event date larger"></textarea>
             </label>

@@ -12,7 +12,7 @@
   <div class="sheet-head">
     <h2>Upload reconciliation</h2>
   </div>
-  <form method="post" action="{{ url_for('admin.reconcile_now') }}" class="form-row cols-2" style="margin:0;align-items:center">
+  <form method="post" action="{{ url_for('admin.reconcile_now') }}" class="form-row cols-2" style="margin:0;align-items:center"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p class="muted" style="margin:0">Repairs uploads stuck in Uploading for more than {{ config.RECONCILE_AFTER_MINUTES }} minutes. Files are never deleted.</p>
     <button type="submit">Run reconciliation now</button>
   </form>
@@ -130,7 +130,7 @@
         <td style="text-align:right">
           {% if u.user_id != current_user.user_id %}
           <form method="post" class="inline" action="{{ url_for('admin.toggle_user', user_id=u.user_id) }}"
-                onsubmit="return confirm('{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }} {{ u.name }}?');">
+                onsubmit="return confirm('{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }} {{ u.name }}?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="small{{ ' danger' if u.is_active_flag }}">{{ 'Deactivate' if u.is_active_flag else 'Reactivate' }}</button>
           </form>
           {% endif %}

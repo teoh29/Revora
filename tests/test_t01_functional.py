@@ -321,3 +321,14 @@ def test_T01_FR12_admin_disables_account(team):
     assert team["reviewer"].get("/").status_code == 302  # logged out on the next request
     r = app.test_client().post("/auth/login", data={"email": "reviewer@test.com", "password": "password123"})
     assert r.status_code == 401
+
+
+def test_T01_FR05_empty_search_shows_recent(team, make_user):
+    team["owner"].upload_new(team["pid"], "Fresh Poster")
+    html = team["reviewer"].get("/search").data
+    assert b"Recently updated" in html and b"Fresh Poster" in html
+    team["reviewer"].get("/search?q=fresh")
+    html = team["reviewer"].get("/search").data
+    assert b"Recent searches" in html and b"fresh" in html
+    outsider = make_user("Out", "out@test.com")
+    assert b"Fresh Poster" not in outsider.get("/search").data  # only my projects

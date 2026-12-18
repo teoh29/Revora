@@ -1,6 +1,6 @@
 """Asset search and filtering (FR05). Results only ever come from projects the user is a
 member of, so search can never reveal another team's assets."""
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request, session
 from flask_login import current_user, login_required
 
 from .. import db
@@ -59,7 +59,27 @@ def search():
             query = query.filter(Asset.file_type.in_(FILE_TYPES[file_type]))
         results = query.order_by(Asset.asset_name).limit(50).all()
 
+    # Remember the last 5 different searches for this user (kept in the session).
+    if q:
+        recent_q = [x for x in session.get("recent_searches", []) if x.lower() != q.lower()]
+        session["recent_searches"] = ([q] + recent_q)[:5]
+
+    # Before any search: show the most recently updated assets in my projects.
+    recent = []
+    if not searched and my_project_ids:
+        last_change = db.func.coalesce(AssetVersion.updated_at, Asset.created_at)
+        recent = (
+            db.session.query(Asset, Project, AssetVersion)
+            .join(Project, Project.project_id == Asset.project_id)
+            .outerjoin(AssetVersion, (AssetVersion.asset_id == Asset.asset_id)
+                       & (AssetVersion.version_number == Asset.latest_version_no))
+            .filter(Asset.project_id.in_(my_project_ids), Asset.archived_at.is_(None))
+            .order_by(last_change.desc())
+            .limit(8).all()
+        )
+
     return render_template("search.html", q=q, status=status, states=VERSION_STATES,
                            project_id=project_id, projects=my_projects,
                            file_type=file_type, file_types=FILE_TYPES,
-                           searched=searched, results=results)
+                           searched=searched, results=results, recent=recent,
+                           recent_searches=session.get("recent_searches", []))

@@ -45,7 +45,7 @@
 
 <section class="sheet">
   <h2>Start a project</h2>
-  <form method="post" action="{{ url_for('projects.create_project') }}" class="form-row cols-3" style="margin:0">
+  <form method="post" action="{{ url_for('projects.create_project') }}" class="form-row cols-3" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Project name <input name="project_name" placeholder="e.g. Orientation Week 2027" required></label>
     <label>Description (optional) <input name="description" placeholder="What the team is producing"></label>
     <button type="submit" class="primary">Create project</button>
