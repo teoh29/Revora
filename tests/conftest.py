@@ -27,6 +27,7 @@ def app(tmp_path):
         "SIMULATE_CRASH": "",                 # tests switch this on when needed
         "SESSION_COOKIE_SECURE": False,       # the test client uses plain http
         "MAX_CONTENT_LENGTH": 1024 * 1024,    # 1 MB, so the size limit is quick to test
+        "CSRF_ENABLED": False,                # switched on in test_security.py
     })
     yield app
     with app.app_context():

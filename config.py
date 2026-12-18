@@ -29,6 +29,12 @@ class Config:
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "20")) * 1024 * 1024
     PRESIGNED_URL_SECONDS = 300
 
+    # Security (Table 18): CSRF tokens on every form; lock a login after
+    # repeated failures from the same address for the same email.
+    CSRF_ENABLED = True
+    LOGIN_MAX_FAILURES = 5
+    LOGIN_WINDOW_SECONDS = 600
+
     # Reconciliation (Section 3.4): UPLOADING rows older than this are checked.
     RECONCILE_AFTER_MINUTES = int(os.environ.get("RECONCILE_AFTER_MINUTES", "15"))
     # Deep-dive testing ONLY: "before_store" or "after_store" makes uploads crash
