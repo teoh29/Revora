@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Search · Revora{% endblock %}
+{% block content %}
+<h1>Search assets</h1>
+<form method="get" action="{{ url_for('search.search') }}" class="card inline">
+  <label>Asset name contains
+    <input name="q" value="{{ q }}" maxlength="100" placeholder="e.g. poster">
+  </label>
+  <label>Latest version status
+    <select name="status">
+      <option value="">Any status</option>
+      {% for s in states %}
+      <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s.replace('_', ' ').title() }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Search</button>
+</form>
+
+{% if q or status %}
+<p class="muted">{{ results|length }} result{{ '' if results|length == 1 else 's' }}{% if results|length == 50 %} (showing the first 50){% endif %}. Only projects you belong to are searched.</p>
+<table>
+  <thead><tr><th>Asset</th><th>Project</th><th>Type</th><th>Latest version</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for a, p, v in results %}
+    <tr>
+      <td><a href="{{ url_for('assets.view_asset', project_id=p.project_id, asset_id=a.asset_id) }}">{{ a.asset_name }}</a></td>
+      <td><a href="{{ url_for('projects.view_project', project_id=p.project_id) }}">{{ p.project_name }}</a></td>
+      <td>.{{ a.file_type }}</td>
+      <td>{% if v %}v{{ v.version_number }}{% endif %}</td>
+      <td>{% if v %}<span class="status s-{{ v.status|lower }}">{{ v.status.replace('_', ' ').title() }}</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">No matching assets.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -23,3 +23,10 @@ h2 { margin-top: 2rem; }
 .s-approved { background: #d4edda; border-color: #6a6; }
 .s-pending_review { background: #dbe9f7; }
 .s-changes_requested { background: #fde2c4; }
+textarea { padding: .5rem; font: inherit; width: 100%; box-sizing: border-box; }
+.review-row td { background: #f3f7fb; }
+.review-form { display: grid; gap: .5rem; }
+.review-form div { display: flex; gap: .5rem; }
+td.actions form.row { margin-top: .25rem; }
+.top a { color: #fff; }
+.top-search input { padding: .35rem .5rem; width: 200px; border: 1px solid #555; }

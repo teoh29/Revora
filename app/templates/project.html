@@ -95,5 +95,20 @@
   </tbody>
 </table>
 
-<p class="muted">Reviews will appear here (next step).</p>
+<h2>Waiting for review</h2>
+<table>
+  <thead><tr><th>Asset</th><th>Version</th><th>Uploaded by</th><th>Submitted</th></tr></thead>
+  <tbody>
+  {% for v, a, u in pending %}
+    <tr>
+      <td><a href="{{ url_for('assets.view_asset', project_id=project.project_id, asset_id=a.asset_id) }}">{{ a.asset_name }}</a></td>
+      <td>v{{ v.version_number }}</td>
+      <td>{{ u.name }}{% if u.user_id == current_user.user_id %} (you){% endif %}</td>
+      <td>{{ v.updated_at.strftime('%d %b %Y %H:%M') }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">Nothing is waiting for review.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
 {% endblock %}

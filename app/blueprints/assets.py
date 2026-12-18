@@ -28,7 +28,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from .. import db
-from ..models import ActivityLog, Asset, AssetVersion, Project, new_uuid
+from ..models import ActivityLog, Asset, AssetVersion, Project, Review, User, new_uuid
 from ..services.storage import StorageError, get_storage
 from .projects import require_role
 
@@ -265,9 +265,18 @@ def view_asset(project_id, asset_id):
     asset = get_asset(project_id, asset_id)
     versions = (AssetVersion.query.filter_by(asset_id=asset_id)
                 .order_by(AssetVersion.version_number.desc()).all())
+    reviews = (db.session.query(Review, User, AssetVersion.version_number)
+               .join(User, User.user_id == Review.reviewer_id)
+               .join(AssetVersion, AssetVersion.version_id == Review.version_id)
+               .filter(AssetVersion.asset_id == asset_id)
+               .order_by(Review.reviewed_at.desc()).all())
+    uploader_ids = {v.uploaded_by for v in versions}
+    names = {u.user_id: u.name for u in User.query.filter(User.user_id.in_(uploader_ids)).all()} if uploader_ids else {}
+    role = membership.project_role
     return render_template("asset.html", project=project, asset=asset, versions=versions,
-                           role=membership.project_role, can_upload=membership.project_role in UPLOAD_ROLES,
-                           new_key=new_uuid())
+                           role=role, can_upload=role in UPLOAD_ROLES,
+                           can_review=role in ("OWNER", "REVIEWER"),
+                           reviews=reviews, names=names, new_key=new_uuid())
 
 
 @bp.get("/projects/<project_id>/assets/<asset_id>/versions/<version_id>/download")

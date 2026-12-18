@@ -15,7 +15,12 @@ ASSIGNABLE_ROLES = ("CONTRIBUTOR", "REVIEWER")
 
 def require_role(project_id, *roles):
     """Return the membership or 404 (not 403) so project IDs cannot be probed."""
-    m = ProjectMember.query.filter_by(project_id=project_id, user_id=current_user.user_id).first()
+    m = (ProjectMember.query
+         .join(Project, Project.project_id == ProjectMember.project_id)
+         .filter(ProjectMember.project_id == project_id,
+                 ProjectMember.user_id == current_user.user_id,
+                 Project.archived_at.is_(None))  # archived projects are closed to everyone
+         .first())
     if m is None or (roles and m.project_role not in roles):
         abort(404)
     return m
@@ -82,9 +87,15 @@ def view_project(project_id):
     for a in assets:
         latest[a.asset_id] = (AssetVersion.query.filter_by(asset_id=a.asset_id)
                               .order_by(AssetVersion.version_number.desc()).first())
+    pending = (db.session.query(AssetVersion, Asset, User)
+               .join(Asset, Asset.asset_id == AssetVersion.asset_id)
+               .join(User, User.user_id == AssetVersion.uploaded_by)
+               .filter(Asset.project_id == project_id, Asset.archived_at.is_(None),
+                       AssetVersion.status == "PENDING_REVIEW")
+               .order_by(AssetVersion.updated_at).all())
     return render_template("project.html", project=project, role=membership.project_role,
                            members=members, assignable_roles=ASSIGNABLE_ROLES,
-                           assets=assets, latest=latest,
+                           assets=assets, latest=latest, pending=pending,
                            can_upload=membership.project_role in ("OWNER", "CONTRIBUTOR"),
                            new_key=new_uuid())
 

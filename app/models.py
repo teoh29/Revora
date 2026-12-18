@@ -45,7 +45,9 @@ class User(UserMixin, db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, user_id)
+    # A deactivated account is logged out on its next request, not only at next login.
+    user = db.session.get(User, user_id)
+    return user if user is not None and user.is_active else None
 
 
 class Project(db.Model):

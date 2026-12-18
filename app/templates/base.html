@@ -10,6 +10,10 @@
   <header class="top">
     <a class="brand" href="{{ url_for('projects.dashboard') }}">Revora</a>
     {% if current_user.is_authenticated %}
+      <form method="get" action="{{ url_for('search.search') }}" class="top-search">
+        <input name="q" placeholder="Search assets" value="{{ request.args.get('q', '') if request.endpoint == 'search.search' else '' }}">
+      </form>
+      {% if current_user.account_role == 'SYSTEM_ADMIN' %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
       <span class="who">{{ current_user.name }}</span>
       <form method="post" action="{{ url_for('auth.logout') }}"><button>Log out</button></form>
     {% endif %}
